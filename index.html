@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<!-- BUILD MARKER: V80-21 (Declined overtime no longer shows rate, approve-rate or split controls) | prev V80-20 (Submitted/approved week locks normal entries only; overtime can still be posted) | prev V80-19 (OT rate activity log now records the specific action: split, merge, rate change, lock/unlock, driving cancel/restore, with segment and worker/WO/date) | prev V80-18 (Merged V80-06/07 from live: 8h/day OT split with normal-part entry, OT pending badge by entryId) | prev V80-17 (Timesheet CSV: split OT rows now report the segment's own hours in the Hours column; separate Rate Hours column removed to prevent double-reporting) -->
+<!-- BUILD MARKER: V80-22 (Overtime approval is now safe to repeat: server locks and ignores an already-processed review, so a retried or repeated Approve no longer creates a duplicate entry; approval errors reset the buttons) | prev V80-21 (Declined overtime no longer shows rate, approve-rate or split controls) | prev V80-20 (Submitted/approved week locks normal entries only; overtime can still be posted) | prev V80-19 (OT rate activity log now records the specific action: split, merge, rate change, lock/unlock, driving cancel/restore, with segment and worker/WO/date) | prev V80-18 (Merged V80-06/07 from live: 8h/day OT split with normal-part entry, OT pending badge by entryId) | prev V80-17 (Timesheet CSV: split OT rows now report the segment's own hours in the Hours column; separate Rate Hours column removed to prevent double-reporting) -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Timesheet App</title>
@@ -3776,7 +3776,13 @@ async function officeReviewOvertime(id, status) {
   if (declineBtn) { declineBtn.disabled = true; declineBtn.textContent = status === 'declined' ? 'Declining…' : 'Decline'; }
   const reviewedBy = currentOfficeUser || 'Office';
   setSyncStatus('office', 'pending', 'Updating overtime...');
-  const result = await api('reviewOvertimeRequest', { id, status, reviewedBy, reviewComment });
+  let result;
+  try {
+    result = await api('reviewOvertimeRequest', { id, status, reviewedBy, reviewComment });
+  } catch (err) {
+    result = { error: err.message || 'Could not connect' };
+    setSyncStatus('office', 'error', 'Overtime update failed');
+  }
   if (result.error) {
     alert('Error: ' + result.error);
     if (approveBtn) { approveBtn.disabled = false; approveBtn.textContent = 'Approve'; }
